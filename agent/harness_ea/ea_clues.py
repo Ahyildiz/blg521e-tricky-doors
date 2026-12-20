@@ -1,9 +1,7 @@
 """Clue memory + vision-model client for clue-bound puzzles (BRIEF3).
 
-The agent screenshots every non-minigame view it reaches (rooms, close-ups, item views, lupa zooms) once per world
-epoch; a background worker sends each NEW image (sha256-cached) to the vision model on ssl12 (Qwen4-35B-A3B (was Qwen3.8-27B) +
-mmproj on llama-server :8080, the old harness's LLM_URL) with the old harness's clue prompt (harness/reasoner.py
-clues()). Clues are kept per episode with their source view and image: numbers, colour sequences, symbol orders,
+A background worker sends new room, close-up and item images to the configured vision model.
+Each episode stores clues together with the source view and image, including numbers, colour sequences,
 counts of pictured objects, directions of similar objects (clock positions, left to right), dial/knob positions.
 
 Answers are never read from level scripts/XML: the only inputs are screenshots of what the player can see.
@@ -206,7 +204,7 @@ class ClueMemory:
         self.imgdir = Path(store_dir) / "clue_img"
         self.imgdir.mkdir(parents=True, exist_ok=True)
         self.d = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {"clues": [], "seen": {}}
-        # image paths are absolute: memory carried over from another machine or folder (ssl12 -> desktop 12-14) pointed
+        # image paths are absolute: memory carried over from another machine or folder pointed
         # at files that are not here, and every image read came back empty. Re-anchor them under this runs_ea folder.
         here = Path(store_dir).resolve()
         runs = next((q for q in [here] + list(here.parents) if q.name == "runs_ea"), None)

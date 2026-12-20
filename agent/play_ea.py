@@ -1,12 +1,9 @@
 """Entry point of the engine-state ("everything allowed") Tricky Doors agent: harness_ea/.
 
-Runs on the machine with the lab (ssl12). Each episode starts from a fresh profile (checkpoint fresh_epNN = the
-empty native_start profile launching episode NN) unless --checkpoint names another one, then the agent plays until
-100 %, its time budget, or a stall. The score is read from the engine (used_predmets / MaxUsePredmets = the
-in-game completion %), never from the agent's own claims.
+Each episode starts from its fresh_epNN profile on the local lab installation.
+The agent plays until completion, timeout or a stall. Scores come from the game engine.
 
   python play_ea.py --unseen --episodes 1,2,3,4 --speed 8 --minutes 80 --run-id dev1
-  python play_ea.py --episode 1 --checkpoint native_start --minutes 10
 Outputs: runs_ea/<run-id>/ep<NN>/{events.jsonl, summary.json, agent.log}, runs_ea/<run-id>/results.jsonl
 Stop a run: create the file runs_ea/STOP_EA (checked between actions).
 """

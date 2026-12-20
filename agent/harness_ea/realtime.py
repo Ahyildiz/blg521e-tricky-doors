@@ -1082,8 +1082,7 @@ class Controller:
                 return self.p["lookahead_px"]
             # each step after the first waits for the last one to settle (the arrival check wants 0.1 s standing
             # still) and pays the input lag again: counting only steps x move time left two lanes ~120 px too late
-            # where frames are fast and the measured move short (desktop 55 fps: move 0.17 s, lag 0.03 s vs ssl12
-            # 20 fps: 0.28 s, 0.08 s; same save, 3 crashes on ssl12, 52 on the desktop, every one a two-lane escape)
+            # when the frame rate is high and individual moves are short.
             lag = getattr(self, "lag_s", 0.0)
             return sp * (self.p["react_s"] + lag + steps * self.move_s + max(0, steps - 1) * (lag + 0.12)) \
                 + self.p["margin_px"]

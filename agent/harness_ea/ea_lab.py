@@ -1,7 +1,6 @@
 """Thin client for the private game lab (TrickyDoorsLab-mods, port 8792): engine state, hotspots, board, gestures.
 
-All paths are relative to the repo: the lab is the sibling folder ../TrickyDoorsLab-mods of 'AI Course Project'
-unless TD_LAB_ROOT says otherwise.
+The runner sets TD_LAB_ROOT to the selected local lab installation.
 
 Safety (BRIEF: no hints, skips, coins or shop): every click goes through `_guard`, which refuses the HUD controls
 that buy or reveal things (coin/shop corner, hint bulb, skip, menu). The engine counters hints_used / skips_used are
@@ -13,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-PROJECT = Path(__file__).resolve().parents[1]                  # ...\AI Course Project
+PROJECT = Path(__file__).resolve().parents[1]
 LAB_ROOT = Path(os.environ.get("TD_LAB_ROOT", PROJECT.parent / "TrickyDoorsLab-mods")).resolve()
 
 REF_W, REF_H = 1536, 1024
@@ -135,7 +134,7 @@ class Lab:
     def speed(self, factor):
         import subprocess
         factor = max(0.1, min(16.0, float(factor)))
-        # the lab's 'status' op OCRs the screen (no Tesseract on ssl12): take the pid of the one lab game process
+        # the lab's 'status' op OCRs the screen: take the pid of the one lab game process
         tl = subprocess.run(["tasklist", "/FI", "IMAGENAME eq TDLabGame.exe", "/FO", "CSV", "/NH"],
                             capture_output=True, text=True, timeout=30, creationflags=0x08000000).stdout
         pids = [int(line.split('","')[1]) for line in tl.splitlines() if line.startswith('"TDLabGame.exe"')]
@@ -146,7 +145,7 @@ class Lab:
                            capture_output=True, text=True, timeout=60, creationflags=0x08000000)
         if r.returncode:
             raise RuntimeError(f"speed {factor} failed ({r.returncode}): {(r.stderr or r.stdout).strip()} "
-                               "(the hook only injects from the interactive session: start runs via in_session.ps1)")
+                               "(run the agent in the same interactive Windows session as the game)")
         self.speed_factor = factor
         return r.stdout.strip()
 

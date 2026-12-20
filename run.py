@@ -1,16 +1,13 @@
 """BLG521E | Tricky Doors fresh episode runner for Windows x64."""
 import argparse
-import contextlib
 import datetime
 import importlib
 import json
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
-import time
-import urllib.request
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 AGENT = ROOT / "agent"
@@ -52,55 +49,6 @@ def check(lab, episodes):
     print(f"Checked {len(agent_sources())} files and {len(ea_puzzle.OBSERVED_SOLVERS)} solvers. Lab at {lab}")
 
 
-def ps(command):
-    subprocess.run(["powershell.exe", "-NoProfile", "-Command",
-                    "$ErrorActionPreference='Stop';" + command], check=True)
-
-
-@contextlib.contextmanager
-def services():
-    """Manage only the two preconfigured ssl12 tasks on an idle lab."""
-    ps("""if ((Get-Process TDLabGame,llama-server -ErrorAction SilentlyContinue) -or
-    (Get-NetTCPConnection -LocalPort 8792,8080 -State Listen -ErrorAction SilentlyContinue) -or
-    (Get-ScheduledTask -TaskName TDLab_EA,TDLab_VLM | Where-Object State -ne Ready)){throw 'Lab busy'}""")
-    since = int(time.time())
-    started = []
-    try:
-        for task in ("TDLab_EA", "TDLab_VLM"):
-            ps("Start-ScheduledTask -TaskName " + task)
-            started.append(task)
-        for _ in range(90):
-            try:
-                with socket.create_connection(("127.0.0.1", 8792), 2), \
-                        urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2):
-                    break
-            except OSError:
-                time.sleep(2)
-        else:
-            raise SystemExit("Timed out waiting for game and Qwen")
-        yield
-    finally:
-        if started:
-            for task in started:
-                ps("Stop-ScheduledTask -TaskName " + task)
-            time.sleep(2)
-            # A restore may relaunch the game outside the scheduled task's process tree.
-            if "TDLab_EA" in started:
-                ps(r"""
-                $record = Join-Path $env:TD_LAB_ROOT 'runtime/process.json'
-                if (Test-Path -LiteralPath $record) {
-                    $game = Get-Content -Raw -LiteralPath $record | ConvertFrom-Json
-                    $proc = Get-Process -Id $game.pid -ErrorAction SilentlyContinue
-                    if ($proc -and $proc.ProcessName -eq 'TDLabGame' -and
-                        $proc.Path -eq $game.executable -and
-                        $proc.StartTime -ge [DateTimeOffset]::FromUnixTimeSeconds(STARTTIME).LocalDateTime) {
-                        $proc | Stop-Process
-                    }
-                }
-                """.replace("STARTTIME", str(since)))
-            ps("if (Get-NetTCPConnection -LocalPort 8792,8080 -State Listen -ErrorAction SilentlyContinue) {throw 'Check lab shutdown'}")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--episodes", default="1,2,3,4,5,6,7", help="comma-separated episode numbers")
@@ -109,18 +57,26 @@ def main():
     parser.add_argument("--brute-force", choices=["auto","first","fallback","off"], default="auto")
     parser.add_argument("--lab", type=Path, default=os.environ.get("TD_LAB_ROOT"))
     parser.add_argument("--check", action="store_true", help="offline check only")
-    parser.add_argument("--ssl12", action="store_true", help="start and stop the lab and Qwen tasks on ssl12")
+    parser.add_argument("--vlm-url", default=os.getenv("TD_VLM_URL","http://127.0.0.1:8080"),
+                        help="llama-server base URL (defaults to TD_VLM_URL or local port 8080)")
+    parser.add_argument("--expect-model", default=os.getenv("TD_EXPECT_MODEL", MODEL),
+                        help="required substring of the single served model ID")
     parser.add_argument("--run-id", default=datetime.datetime.now().strftime("run_%Y%m%d_%H%M%S"))
     args = parser.parse_args()
     lab = args.lab or next((d/"TrickyDoorsLab-mods" for d in ROOT.parents
                             if (d/"TrickyDoorsLab-mods/tdlab/env.py").is_file()), None)
     if not lab:
         parser.error("Set --lab to your installed TrickyDoorsLab-mods folder")
-    lab = lab.resolve()
+    lab = Path(os.path.abspath(lab.expanduser())).resolve()
+    url = args.vlm_url.strip().rstrip("/")
+    endpoint = urlsplit(url)
+    if endpoint.scheme not in ("http", "https") or not endpoint.hostname or endpoint.query or endpoint.fragment:
+        parser.error("Provide the model server base URL including http:// or https://")
+    if not args.expect_model.strip():
+        parser.error("Expected model ID cannot be empty")
     os.environ.update(TD_LAB_ROOT=str(lab), TD_UNSEEN="1", TD_NO_SPEC="1",
-                      TD_CLUES="1", TD_EXPECT_MODEL=MODEL, TD_VLM_CACHE="0")
-    if args.ssl12:
-        os.environ["TD_VLM_URL"] = "http://127.0.0.1:8080"
+                      TD_CLUES="1", TD_EXPECT_MODEL=args.expect_model.strip(), TD_VLM_CACHE="0",
+                      TD_VLM_URL=url)
     try:
         episodes = [int(x) for x in args.episodes.split(",")]
     except ValueError:
@@ -140,10 +96,9 @@ def main():
     cmd = [sys.executable, "-I", "-B", "-X", "utf8", "-u", "play_ea.py", "--unseen",
            "--episodes", args.episodes, "--minutes", str(args.minutes), "--stall-minutes", "16",
            "--speed", str(args.speed), "--max-states", "1024", "--brute-force", args.brute_force,
-           "--run-id", args.run_id]
+           "--expect-model", args.expect_model.strip(), "--run-id", args.run_id]
     print("Output", dest, flush=True)
-    with services() if args.ssl12 else contextlib.nullcontext():
-        subprocess.run(cmd, cwd=AGENT, check=True)
+    subprocess.run(cmd, cwd=AGENT, check=True)
     result = json.loads((dest/"evaluation.json").read_text("utf-8"))
     print("Verified completions", result["verified_wins"])
     return 0 if result["all_completed"] else 2
