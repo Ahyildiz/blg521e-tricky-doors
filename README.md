@@ -2,6 +2,12 @@
 
 A game-playing agent that explores rooms, collects items and solves puzzles across episodes. The goal is to complete a fresh episode without human input or a stored walkthrough.
 
+## Course demonstration
+
+[Replay the seven episodes](https://ahyildiz.github.io/blg521e-tricky-doors/) or open the [presentation](https://ahyildiz.github.io/blg521e-tricky-doors/report.html). Both work in a browser without the game. The [project report](https://s.ahyildiz.com/tricky-progress-D1f3NZUc) includes a printable PDF, an offline demo, the 15-minute presentation guide, system logs and screenshots.
+
+The viewer reconstructs decisions from selected events and saved frames. Use the diamonds to jump to solved puzzles and Memory to inspect the source images behind model readings. The [run ledger](https://ahyildiz.github.io/blg521e-tricky-doors/#results) includes unsuccessful attempts and defines the click and gesture counters.
+
 ## Current state
 
 **Episodes 1–6 have verified completions across different builds. A single uninterrupted run of all seven on the current build remains unverified.**
