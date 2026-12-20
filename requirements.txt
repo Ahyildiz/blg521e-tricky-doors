@@ -1,0 +1,5 @@
+numpy==2.5.4
+opencv-python==5.0.0.93
+requests==2.34.2
+scipy==1.18.1
+windows-capture==2.0.1
